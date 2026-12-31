@@ -1,0 +1,47 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest
+
+  full-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start everything
+        run: docker compose -f infra/docker-compose.yml up --build --detach --wait --wait-timeout 180
+      - name: Backend reaches the database and Redis
+        run: curl --fail --silent --show-error http://localhost:8000/health
+      - name: Worker runs the ping job
+        run: |
+          job_id=$(curl --fail --silent --show-error -X POST http://localhost:8000/ping | jq -r .job_id)
+          for _ in $(seq 1 15); do
+            result=$(curl --fail --silent --show-error "http://localhost:8000/ping/$job_id")
+            echo "$result"
+            if [ "$(echo "$result" | jq -r .result)" = "pong" ]; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs
