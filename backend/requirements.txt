@@ -1,4 +1,5 @@
-fastapi==0.170.9
-uvicorn==0.58.0
+Django==5.2.20
+djangorestframework==3.18.3
+django-environ==0.14.0
 celery[redis]==5.7.0
 psycopg[binary]==3.3.11
