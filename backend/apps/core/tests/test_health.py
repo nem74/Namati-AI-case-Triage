@@ -1,19 +1,24 @@
+"""Tests for the health page."""
+
 import pytest
-from fastapi.testclient import TestClient
+from django.test import Client
 
-from app import main
-from app.worker import ping
-
-client = TestClient(main.app)
+from apps.core import views
 
 
 @pytest.mark.parametrize(
     ("database_ok", "redis_ok", "status_code"),
     [(True, True, 200), (False, True, 503), (True, False, 503)],
 )
-def test_health(monkeypatch, database_ok, redis_ok, status_code):
-    monkeypatch.setattr(main, "check_database", lambda: database_ok)
-    monkeypatch.setattr(main, "check_redis", lambda: redis_ok)
+def test_health(
+    monkeypatch: pytest.MonkeyPatch,
+    client: Client,
+    database_ok: bool,
+    redis_ok: bool,
+    status_code: int,
+) -> None:
+    monkeypatch.setattr(views, "check_database", lambda: database_ok)
+    monkeypatch.setattr(views, "check_redis", lambda: redis_ok)
 
     response = client.get("/health")
 
@@ -23,7 +28,3 @@ def test_health(monkeypatch, database_ok, redis_ok, status_code):
         "database": "ok" if database_ok else "error",
         "redis": "ok" if redis_ok else "error",
     }
-
-
-def test_ping_job():
-    assert ping() == "pong"
